@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -91,6 +94,21 @@ fun TvPlayerIconButton(
                 shape = CircleShape
             )
             .focusable(interactionSource = interactionSource)
+            .onKeyEvent { keyEvent ->
+                if (keyEvent.type == KeyEventType.KeyDown) {
+                    when (keyEvent.nativeKeyEvent.keyCode) {
+                        AndroidKeyEvent.KEYCODE_DPAD_CENTER,
+                        AndroidKeyEvent.KEYCODE_ENTER,
+                        AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                            onClick()
+                            true
+                        }
+                        else -> false
+                    }
+                } else {
+                    false
+                }
+            }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -295,13 +313,13 @@ fun PlayerScreen(
                         title = { Text("Resume Playback?") },
                         text = { Text("Would you like to resume playback from ${posMinutes}m?") },
                         confirmButton = {
-                            Button(onClick = { viewModel.startPlayback(state.savedProgress.positionMs) }) {
-                                Text("Resume")
+                            PopupCtaButton(text = "Resume", isPrimary = true) {
+                                viewModel.startPlayback(state.savedProgress.positionMs)
                             }
                         },
                         dismissButton = {
-                            Button(onClick = { viewModel.startPlayback(0L) }) {
-                                Text("Start from Beginning")
+                            PopupCtaButton(text = "Start from Beginning", isPrimary = false) {
+                                viewModel.startPlayback(0L)
                             }
                         }
                     )
@@ -489,7 +507,9 @@ fun PlayerScreen(
                                     Text("No audio tracks available", style = MaterialTheme.typography.bodySmall)
                                 } else {
                                     audioTracks.forEach { track ->
-                                        Button(
+                                        TrackButton(
+                                            text = track.name,
+                                            isSelected = track.isSelected,
                                             onClick = {
                                                 val success = viewModel.vlcPlayerManager.selectAudioTrack(track.id)
                                                 if (!success) {
@@ -497,34 +517,28 @@ fun PlayerScreen(
                                                 } else {
                                                     showSettingsDialog = false
                                                 }
-                                            },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 2.dp)
-                                        ) {
-                                            Text("${if (track.isSelected) "✓ " else ""}${track.name}")
-                                        }
+                                            }
+                                        )
                                     }
                                 }
 
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text("Subtitle Tracks:", style = MaterialTheme.typography.titleSmall)
-                                Button(
+                                TrackButton(
+                                    text = "Off (Disable Subtitles)",
+                                    isSelected = false,
                                     onClick = {
                                         viewModel.vlcPlayerManager.disableSubtitles()
                                         showSettingsDialog = false
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 2.dp)
-                                ) {
-                                    Text("Off (Disable Subtitles)")
-                                }
+                                    }
+                                )
                                 if (subtitleTracks.isEmpty()) {
                                     Text("No subtitle tracks available", style = MaterialTheme.typography.bodySmall)
                                 } else {
                                     subtitleTracks.forEach { track ->
-                                        Button(
+                                        TrackButton(
+                                            text = track.name,
+                                            isSelected = track.isSelected,
                                             onClick = {
                                                 val success = viewModel.vlcPlayerManager.selectSubtitleTrack(track.id)
                                                 if (!success) {
@@ -532,26 +546,102 @@ fun PlayerScreen(
                                                 } else {
                                                     showSettingsDialog = false
                                                 }
-                                            },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 2.dp)
-                                        ) {
-                                            Text("${if (track.isSelected) "✓ " else ""}${track.name}")
-                                        }
+                                            }
+                                        )
                                     }
                                 }
                             }
                         },
                         confirmButton = {
-                            Button(onClick = { showSettingsDialog = false }) {
-                                Text("Close")
+                            PopupCtaButton(text = "Close", isPrimary = true) {
+                                showSettingsDialog = false
                             }
                         }
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TrackButton(
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    val backgroundColor = when {
+        isFocused -> Color(0xFFFFC107) // High-contrast Amber/Yellow when focused ("standing on it")
+        isSelected -> Color(0xFF00B0FF) // Bright Cyan/Blue when selected
+        else -> Color(0xFF2A2D32) // Dark muted surface color for unselected/unfocused
+    }
+
+    val contentColor = if (isFocused) Color.Black else if (isSelected) Color.Black else Color.White
+
+    Button(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = backgroundColor,
+            contentColor = contentColor
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .border(
+                width = if (isFocused) 3.dp else if (isSelected) 2.dp else 0.dp,
+                color = if (isFocused) Color.White else if (isSelected) Color(0xFF00E5FF) else Color.Transparent,
+                shape = MaterialTheme.shapes.small
+            )
+    ) {
+        Text(
+            text = "${if (isSelected) "✓ " else ""}$text",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
+private fun PopupCtaButton(
+    text: String,
+    isPrimary: Boolean = true,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    val backgroundColor = when {
+        isFocused -> Color(0xFFFFC107) // High-contrast Amber/Yellow when focused ("standing on it")
+        isPrimary -> Color(0xFF00B0FF) // Bright Cyan/Blue for primary CTA
+        else -> Color(0xFF2A2D32) // Dark muted surface for secondary CTA
+    }
+
+    val contentColor = if (isFocused || isPrimary) Color.Black else Color.White
+
+    Button(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = backgroundColor,
+            contentColor = contentColor
+        ),
+        modifier = Modifier
+            .padding(4.dp)
+            .border(
+                width = if (isFocused) 3.dp else 0.dp,
+                color = if (isFocused) Color.White else Color.Transparent,
+                shape = MaterialTheme.shapes.small
+            )
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 

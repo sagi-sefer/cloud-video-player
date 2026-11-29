@@ -17,13 +17,19 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.items
@@ -248,21 +254,57 @@ fun TvLibraryScreen(
                 }
             },
             confirmButton = {
-                androidx.compose.material3.Button(
-                    onClick = {
-                        android.util.Log.d("TvLibraryScreen", "Clicked Save button in root folder dialog")
-                        viewModel.saveSelectedRootFolder()
-                        Toast.makeText(context, "Root folder saved successfully!", Toast.LENGTH_SHORT).show()
-                    }
-                ) {
-                    Text("Save", color = androidx.compose.ui.graphics.Color.White)
+                PopupCtaButton(text = "Save", isPrimary = true) {
+                    android.util.Log.d("TvLibraryScreen", "Clicked Save button in root folder dialog")
+                    viewModel.saveSelectedRootFolder()
+                    Toast.makeText(context, "Root folder saved successfully!", Toast.LENGTH_SHORT).show()
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { viewModel.closeRootFolderDialog() }) {
-                    Text("Cancel", color = androidx.compose.ui.graphics.Color.White)
+                PopupCtaButton(text = "Cancel", isPrimary = false) {
+                    viewModel.closeRootFolderDialog()
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun PopupCtaButton(
+    text: String,
+    isPrimary: Boolean = true,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    val backgroundColor = when {
+        isFocused -> androidx.compose.ui.graphics.Color(0xFFFFC107) // High-contrast Amber/Yellow when focused ("standing on it")
+        isPrimary -> androidx.compose.ui.graphics.Color(0xFF00B0FF) // Bright Cyan/Blue for primary CTA
+        else -> androidx.compose.ui.graphics.Color(0xFF2A2D32) // Dark muted surface for secondary CTA
+    }
+
+    val contentColor = if (isFocused || isPrimary) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
+
+    androidx.compose.material3.Button(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            containerColor = backgroundColor,
+            contentColor = contentColor
+        ),
+        modifier = Modifier
+            .padding(4.dp)
+            .border(
+                width = if (isFocused) 3.dp else 0.dp,
+                color = if (isFocused) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Transparent,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+            )
+    ) {
+        Text(
+            text = text,
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold
         )
     }
 }
