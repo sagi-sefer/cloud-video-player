@@ -54,6 +54,11 @@ class LibraryViewModel @Inject constructor(
     val rootFolderDialogState: StateFlow<RootFolderDialogState> = _rootFolderDialogState.asStateFlow()
 
     private val pathStack = mutableListOf<String>()
+    private val folderCache = mutableMapOf<String, List<MediaItem>>()
+    private val selectedIndexMap = mutableMapOf<String, Int>()
+    private val _selectedIndex = MutableStateFlow(0)
+    val selectedIndex: StateFlow<Int> = _selectedIndex.asStateFlow()
+
     private var currentViewMode = LibraryViewMode.FOLDER
     private var catalogedVideosList = listOf<MediaItem.VideoItem>()
     private var isCatalogingInProgress = false
@@ -62,10 +67,19 @@ class LibraryViewModel @Inject constructor(
         android.util.Log.d("LibraryViewModel", "Init started. homeFolder: '${getHomeFolder()}'")
         try {
             val home = getHomeFolder()
-            pathStack.add(home)
-            loadFolder(home)
             if (home.isNotEmpty()) {
+                pathStack.add(home)
+                loadFolder(home)
                 catalogRootFolder(home)
+            } else {
+                android.util.Log.d("LibraryViewModel", "No root folder set on app first start. Waiting for user to select root folder.")
+                _uiState.value = LibraryUiState.Success(
+                    items = emptyList(),
+                    currentPath = "",
+                    viewMode = LibraryViewMode.FOLDER,
+                    catalogedVideos = emptyList(),
+                    isCataloging = false
+                )
             }
         } catch (e: Exception) {
             android.util.Log.e("LibraryViewModel", "Exception in LibraryViewModel init", e)
@@ -171,8 +185,11 @@ class LibraryViewModel @Inject constructor(
             sharedPreferences.edit().putString("dropbox_home_folder", selectedPath).apply()
             pathStack.clear()
             pathStack.add(selectedPath)
+            selectedIndexMap.clear()
             currentViewMode = LibraryViewMode.FOLDER
-            loadFolder(selectedPath)
+            _selectedIndex.value = 0
+            loadFolder(selectedPath, forceReload = true)
+            catalogRootFolder(selectedPath)
             closeRootFolderDialog()
             android.util.Log.d("LibraryViewModel", "Successfully saved root folder and updated library view to '$selectedPath'")
         } catch (e: Exception) {
@@ -186,10 +203,12 @@ class LibraryViewModel @Inject constructor(
     val isAtMovieLevel: Boolean
         get() = pathStack.size > 1
 
-    fun handleFolderClick(folder: MediaItem.Folder, onPlayVideo: (MediaItem.VideoItem) -> Unit) {
+    fun handleFolderClick(folder: MediaItem.Folder, index: Int, onPlayVideo: (MediaItem.VideoItem) -> Unit) {
+        selectedIndexMap[currentPath] = index
+        _selectedIndex.value = 0
         viewModelScope.launch {
             if (pathStack.size == 1) {
-                navigateToFolder(folder)
+                navigateToFolder(folder, index)
             } else {
                 _uiState.value = LibraryUiState.Loading
                 val result = fetchFolderContentUseCase(folder.path)
@@ -199,7 +218,7 @@ class LibraryViewModel @Inject constructor(
                         if (video != null) {
                             onPlayVideo(video)
                         } else {
-                            navigateToFolder(folder)
+                            navigateToFolder(folder, index)
                         }
                     },
                     onFailure = { error ->
@@ -210,12 +229,26 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun loadFolder(path: String) {
+    fun loadFolder(path: String, forceReload: Boolean = false) {
         viewModelScope.launch {
-            _uiState.value = LibraryUiState.Loading
+            if (!forceReload && folderCache.containsKey(path)) {
+                _uiState.value = LibraryUiState.Success(
+                    items = folderCache[path]!!,
+                    currentPath = path,
+                    viewMode = currentViewMode,
+                    catalogedVideos = catalogedVideosList,
+                    isCataloging = isCatalogingInProgress
+                )
+                return@launch
+            }
+
+            if (!folderCache.containsKey(path)) {
+                _uiState.value = LibraryUiState.Loading
+            }
             val result = fetchFolderContentUseCase(path)
             result.fold(
                 onSuccess = { items ->
+                    folderCache[path] = items
                     _uiState.value = LibraryUiState.Success(
                         items = items,
                         currentPath = path,
@@ -231,15 +264,20 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun navigateToFolder(folder: MediaItem.Folder) {
+    fun navigateToFolder(folder: MediaItem.Folder, index: Int = 0) {
+        selectedIndexMap[currentPath] = index
         pathStack.add(folder.path)
+        _selectedIndex.value = 0
         loadFolder(folder.path)
     }
 
     fun navigateBack(): Boolean {
         if (pathStack.size > 1) {
             pathStack.removeAt(pathStack.size - 1)
-            loadFolder(pathStack.last())
+            val parentPath = pathStack.last()
+            val prevIndex = selectedIndexMap[parentPath] ?: 0
+            _selectedIndex.value = prevIndex
+            loadFolder(parentPath)
             return true
         }
         return false
@@ -249,8 +287,11 @@ class LibraryViewModel @Inject constructor(
         sharedPreferences.edit().putString("dropbox_home_folder", path).apply()
         pathStack.clear()
         pathStack.add(path)
+        selectedIndexMap.clear()
         currentViewMode = LibraryViewMode.FOLDER
-        loadFolder(path)
+        _selectedIndex.value = 0
+        loadFolder(path, forceReload = true)
+        catalogRootFolder(path)
     }
 
     fun catalogRootFolder(path: String = currentPath) {
@@ -296,9 +337,13 @@ class LibraryViewModel @Inject constructor(
 
     fun goToHomeFolder() {
         val home = getHomeFolder()
-        pathStack.clear()
-        pathStack.add(home)
-        loadFolder(home)
+        if (home.isNotEmpty()) {
+            pathStack.clear()
+            pathStack.add(home)
+            selectedIndexMap.clear()
+            _selectedIndex.value = 0
+            loadFolder(home)
+        }
     }
 
     private fun updateSuccessState() {

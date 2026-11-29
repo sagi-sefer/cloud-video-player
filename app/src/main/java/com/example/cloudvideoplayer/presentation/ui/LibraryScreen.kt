@@ -19,10 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -48,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -113,13 +118,18 @@ fun LibraryScreen(
                 },
                 actions = {
                     if (!isSearching) {
+                        val hasRootFolder = viewModel.getHomeFolder().isNotEmpty()
                         IconButton(
                             onClick = {
                                 android.util.Log.d("LibraryScreen", "Select Root Folder button clicked")
                                 viewModel.openRootFolderDialog()
                             }
                         ) {
-                            Icon(Icons.Default.Folder, contentDescription = "Select Root Folder")
+                            Icon(
+                                Icons.Default.Folder,
+                                contentDescription = "Select Root Folder",
+                                tint = if (hasRootFolder) Color(0xFF4CAF50) else MaterialTheme.colorScheme.onSurface
+                            )
                         }
                         IconButton(onClick = { viewModel.toggleViewMode() }) {
                             val state = uiState
@@ -164,7 +174,36 @@ fun LibraryScreen(
                     )
                 }
                 is LibraryUiState.Success -> {
-                    if (state.isCataloging) {
+                    val listState = rememberLazyListState()
+                    val gridState = rememberLazyGridState()
+                    val selectedIndex by viewModel.selectedIndex.collectAsState()
+
+                    LaunchedEffect(selectedIndex, state.viewMode, state.currentPath, state.items.size, state.catalogedVideos.size) {
+                        if (selectedIndex >= 0) {
+                            try {
+                                if (state.viewMode == LibraryViewMode.GRID) {
+                                    if (selectedIndex < state.catalogedVideos.size) {
+                                        gridState.scrollToItem(selectedIndex)
+                                    }
+                                } else {
+                                    if (selectedIndex < state.items.size) {
+                                        listState.scrollToItem(selectedIndex)
+                                    }
+                                }
+                            } catch (_: Exception) {}
+                        }
+                    }
+
+                    if (state.currentPath.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Please click the Select Root Folder button (📁) above to choose your root folder.",
+                                modifier = Modifier.padding(24.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    } else if (state.isCataloging) {
                         Column(
                             modifier = Modifier.align(Alignment.Center),
                             horizontalAlignment = Alignment.CenterHorizontally
@@ -184,13 +223,14 @@ fun LibraryScreen(
                             )
                         } else {
                             LazyVerticalGrid(
+                                state = gridState,
                                 columns = GridCells.Adaptive(minSize = 150.dp),
                                 contentPadding = PaddingValues(16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                items(state.catalogedVideos) { video ->
+                                itemsIndexed(state.catalogedVideos) { index, video ->
                                     Card(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -245,8 +285,11 @@ fun LibraryScreen(
                                 modifier = Modifier.align(Alignment.Center)
                             )
                         } else {
-                            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                items(state.items) { item ->
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                itemsIndexed(state.items) { index, item ->
                                     when (item) {
                                         is MediaItem.Folder -> {
                                             val isMovieFolder = viewModel.isAtMovieLevel
@@ -262,9 +305,9 @@ fun LibraryScreen(
                                                 },
                                                 modifier = Modifier.clickable {
                                                     if (isMovieFolder) {
-                                                        viewModel.handleFolderClick(item, onVideoClick)
+                                                        viewModel.handleFolderClick(item, index, onVideoClick)
                                                     } else {
-                                                        viewModel.navigateToFolder(item)
+                                                        viewModel.navigateToFolder(item, index)
                                                     }
                                                 }
                                             )

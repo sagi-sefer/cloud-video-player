@@ -160,6 +160,14 @@ class VlcPlayerManager @Inject constructor(
         _duration.value = mediaPlayer.length.coerceAtLeast(0L)
     }
 
+    fun stop() {
+        try {
+            mediaPlayer.stop()
+        } catch (e: Exception) {
+            android.util.Log.e("VlcPlayerManager", "Error stopping VLC", e)
+        }
+    }
+
     fun release() {
         try {
             mediaPlayer.stop()

@@ -130,6 +130,7 @@ fun PlayerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val isTv = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
     val uiState by viewModel.uiState.collectAsState()
     val showResumePrompt by viewModel.showResumePrompt.collectAsState()
     val isPlaying by viewModel.vlcPlayerManager.isPlaying.collectAsState()
@@ -251,7 +252,10 @@ fun PlayerScreen(
                             showControls = false
                             true
                         } else {
-                            false
+                            viewModel.saveProgress()
+                            viewModel.vlcPlayerManager.stop()
+                            onBack()
+                            true
                         }
                     }
                     AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
@@ -353,17 +357,19 @@ fun PlayerScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TvPlayerIconButton(
-                                        onClick = onBack,
-                                        focusRequester = backFocusRequester,
-                                        modifier = Modifier.focusProperties {
-                                            down = playPauseFocusRequester
-                                            right = settingsFocusRequester
+                                    if (!isTv) {
+                                        TvPlayerIconButton(
+                                            onClick = onBack,
+                                            focusRequester = backFocusRequester,
+                                            modifier = Modifier.focusProperties {
+                                                down = playPauseFocusRequester
+                                                right = settingsFocusRequester
+                                            }
+                                        ) {
+                                            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
                                         }
-                                    ) {
-                                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                                        Spacer(modifier = Modifier.width(12.dp))
                                     }
-                                    Spacer(modifier = Modifier.width(12.dp))
                                     Text(text = state.videoTitle, color = Color.White, style = MaterialTheme.typography.titleMedium)
                                 }
                                 TvPlayerIconButton(
@@ -371,7 +377,9 @@ fun PlayerScreen(
                                     focusRequester = settingsFocusRequester,
                                     modifier = Modifier.focusProperties {
                                         down = playPauseFocusRequester
-                                        left = backFocusRequester
+                                        if (!isTv) {
+                                            left = backFocusRequester
+                                        }
                                     }
                                 ) {
                                     Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color.White)
@@ -430,7 +438,9 @@ fun PlayerScreen(
                                         onClick = { viewModel.rewind() },
                                         focusRequester = rewindFocusRequester,
                                         modifier = Modifier.focusProperties {
-                                            up = backFocusRequester
+                                            if (!isTv) {
+                                                up = backFocusRequester
+                                            }
                                             right = playPauseFocusRequester
                                         }
                                     ) {
@@ -453,7 +463,9 @@ fun PlayerScreen(
                                         },
                                         focusRequester = playPauseFocusRequester,
                                         modifier = Modifier.focusProperties {
-                                            up = backFocusRequester
+                                            if (!isTv) {
+                                                up = backFocusRequester
+                                            }
                                             left = rewindFocusRequester
                                             right = fastForwardFocusRequester
                                         }
@@ -471,7 +483,9 @@ fun PlayerScreen(
                                         onClick = { viewModel.fastForward() },
                                         focusRequester = fastForwardFocusRequester,
                                         modifier = Modifier.focusProperties {
-                                            up = settingsFocusRequester
+                                            if (!isTv) {
+                                                up = settingsFocusRequester
+                                            }
                                             left = playPauseFocusRequester
                                         }
                                     ) {

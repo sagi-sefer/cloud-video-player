@@ -135,6 +135,8 @@ class MainActivity : ComponentActivity() {
                                 videoPath = screen.videoItem.path,
                                 videoTitle = screen.videoItem.name,
                                 onBack = {
+                                    playerViewModel.saveProgress()
+                                    playerViewModel.vlcPlayerManager.stop()
                                     currentScreen = if (isTv) Screen.Library else Screen.Detail(screen.videoItem)
                                 }
                             )

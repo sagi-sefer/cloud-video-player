@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,11 +25,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,13 +86,17 @@ fun TvLibraryScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val hasRoot = viewModel.getHomeFolder().isNotEmpty()
                     Button(
                         onClick = {
                             android.util.Log.d("TvLibraryScreen", "Select Root Folder clicked")
                             viewModel.openRootFolderDialog()
                         }
                     ) {
-                        Text("📁 Select Root")
+                        Text(
+                            text = "📁 Select Root",
+                            color = if (hasRoot) Color(0xFF4CAF50) else androidx.tv.material3.MaterialTheme.colorScheme.onSurface
+                        )
                     }
                     Button(
                         onClick = {
@@ -125,31 +133,47 @@ fun TvLibraryScreen(
                     onLoginRequired()
                 }
                 is LibraryUiState.Success -> {
+                    val gridState = rememberLazyGridState()
+                    val selectedIndex by viewModel.selectedIndex.collectAsState()
                     val displayItems = state.items
-                    if (displayItems.isEmpty()) {
+
+                    LaunchedEffect(selectedIndex, currentPath, displayItems.size) {
+                        if (selectedIndex >= 0 && selectedIndex < displayItems.size) {
+                            try {
+                                gridState.scrollToItem(selectedIndex)
+                            } catch (_: Exception) {}
+                        }
+                    }
+
+                    if (currentPath.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Please click the 📁 Select Root button above to choose your root folder.")
+                        }
+                    } else if (displayItems.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("No items found in this folder.")
                         }
                     } else {
                         LazyVerticalGrid(
+                            state = gridState,
                             columns = GridCells.Fixed(4),
                             contentPadding = PaddingValues(16.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            items(displayItems) { item ->
+                            itemsIndexed(displayItems) { index, item ->
                                 val isMovieFolder = viewModel.isAtMovieLevel
                                 androidx.tv.material3.Card(
                                     onClick = {
                                         when (item) {
                                             is MediaItem.Folder -> {
                                                 if (isMovieFolder) {
-                                                    viewModel.handleFolderClick(item) { video ->
+                                                    viewModel.handleFolderClick(item, index) { video ->
                                                         onItemClick(video)
                                                     }
                                                 } else {
-                                                    viewModel.navigateToFolder(item)
+                                                    viewModel.navigateToFolder(item, index)
                                                 }
                                             }
                                             is MediaItem.VideoItem -> onItemClick(item)
@@ -179,7 +203,7 @@ fun TvLibraryScreen(
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = if (thumbnailUrl != null) 0.4f else 0.0f))
+                                                .background(Color.Black.copy(alpha = if (thumbnailUrl != null) 0.4f else 0.0f))
                                                 .padding(16.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
