@@ -19,6 +19,18 @@ enum class LibraryViewMode {
     GRID
 }
 
+data class TvItem(
+    val id: String,
+    val name: String,
+    val videoItem: MediaItem.VideoItem,
+    val thumbnailUrl: String?
+)
+
+data class TvSection(
+    val level1Name: String,
+    val items: List<TvItem>
+)
+
 sealed interface LibraryUiState {
     object Loading : LibraryUiState
     data class Success(
@@ -34,6 +46,7 @@ sealed interface LibraryUiState {
 
 data class RootFolderDialogState(
     val isVisible: Boolean = false,
+    val isLoading: Boolean = false,
     val currentPath: String = "",
     val folders: List<MediaItem.Folder> = emptyList(),
     val pathStack: List<String> = listOf("")
@@ -63,6 +76,55 @@ class LibraryViewModel @Inject constructor(
     private var catalogedVideosList = listOf<MediaItem.VideoItem>()
     private var isCatalogingInProgress = false
 
+    var tvLastFocusedRow: Int = 0
+    var tvLastFocusedCol: Int = 0
+
+    fun updateTvFocus(rowIndex: Int, colIndex: Int) {
+        tvLastFocusedRow = rowIndex
+        tvLastFocusedCol = colIndex
+    }
+
+    fun getTvSections(): List<TvSection> {
+        val videos = catalogedVideosList
+        val rootPath = getHomeFolder().ifEmpty { currentPath }
+        if (videos.isEmpty()) return emptyList()
+
+        val cleanRoot = if (rootPath.startsWith("/")) rootPath else "/$rootPath"
+        val sectionMap = mutableMapOf<String, MutableList<TvItem>>()
+
+        for (video in videos) {
+            val vPath = if (video.path.startsWith("/")) video.path else "/${video.path}"
+            val relative = vPath.removePrefix(cleanRoot).removePrefix("/")
+            val parts = relative.split("/").filter { it.isNotEmpty() }
+
+            val level1Name = when {
+                parts.size >= 2 -> parts[0]
+                else -> "Main Library"
+            }
+
+            val level2Name = when {
+                parts.size >= 3 -> parts[1]
+                else -> video.name
+            }
+
+            val tvItem = TvItem(
+                id = video.id,
+                name = level2Name,
+                videoItem = video,
+                thumbnailUrl = video.thumbnailUrl
+            )
+
+            sectionMap.getOrPut(level1Name) { mutableListOf() }.add(tvItem)
+        }
+
+        return sectionMap.map { (name, list) ->
+            TvSection(
+                level1Name = name,
+                items = list.distinctBy { it.id }
+            )
+        }
+    }
+
     init {
         android.util.Log.d("LibraryViewModel", "Init started. homeFolder: '${getHomeFolder()}'")
         try {
@@ -70,7 +132,6 @@ class LibraryViewModel @Inject constructor(
             if (home.isNotEmpty()) {
                 pathStack.add(home)
                 loadFolder(home)
-                catalogRootFolder(home)
             } else {
                 android.util.Log.d("LibraryViewModel", "No root folder set on app first start. Waiting for user to select root folder.")
                 _uiState.value = LibraryUiState.Success(
@@ -86,9 +147,22 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    fun triggerFolderScan() {
+        val target = if (currentPath.isNotEmpty()) currentPath else getHomeFolder()
+        android.util.Log.d("LibraryViewModel", "triggerFolderScan requested for path: '$target'")
+        if (target.isNotEmpty()) {
+            catalogRootFolder(target)
+        }
+    }
+
     fun openRootFolderDialog() {
         android.util.Log.d("LibraryViewModel", "openRootFolderDialog clicked")
         try {
+            _rootFolderDialogState.value = RootFolderDialogState(
+                isVisible = true,
+                isLoading = true,
+                currentPath = ""
+            )
             loadDialogFolder("")
         } catch (e: Exception) {
             android.util.Log.e("LibraryViewModel", "Exception in openRootFolderDialog", e)
@@ -98,7 +172,7 @@ class LibraryViewModel @Inject constructor(
     fun closeRootFolderDialog() {
         android.util.Log.d("LibraryViewModel", "closeRootFolderDialog clicked")
         try {
-            _rootFolderDialogState.value = RootFolderDialogState(isVisible = false)
+            _rootFolderDialogState.value = RootFolderDialogState(isVisible = false, isLoading = false)
         } catch (e: Exception) {
             android.util.Log.e("LibraryViewModel", "Exception in closeRootFolderDialog", e)
         }
@@ -107,6 +181,11 @@ class LibraryViewModel @Inject constructor(
     fun loadDialogFolder(path: String) {
         viewModelScope.launch {
             android.util.Log.d("LibraryViewModel", "loadDialogFolder started for path: '$path'")
+            _rootFolderDialogState.value = _rootFolderDialogState.value.copy(
+                isVisible = true,
+                isLoading = true,
+                currentPath = path
+            )
             try {
                 val result = fetchFolderContentUseCase(path)
                 result.fold(
@@ -119,6 +198,7 @@ class LibraryViewModel @Inject constructor(
                         }
                         _rootFolderDialogState.value = RootFolderDialogState(
                             isVisible = true,
+                            isLoading = false,
                             currentPath = path,
                             folders = folders,
                             pathStack = currentStack
@@ -126,10 +206,16 @@ class LibraryViewModel @Inject constructor(
                     },
                     onFailure = { error ->
                         android.util.Log.e("LibraryViewModel", "loadDialogFolder failed for path '$path'", error)
+                        _rootFolderDialogState.value = _rootFolderDialogState.value.copy(
+                            isLoading = false
+                        )
                     }
                 )
             } catch (e: Exception) {
                 android.util.Log.e("LibraryViewModel", "Exception in loadDialogFolder for path '$path'", e)
+                _rootFolderDialogState.value = _rootFolderDialogState.value.copy(
+                    isLoading = false
+                )
             }
         }
     }
@@ -150,6 +236,11 @@ class LibraryViewModel @Inject constructor(
             if (stack.size > 1) {
                 stack.removeAt(stack.size - 1)
                 val prevPath = stack.last()
+                _rootFolderDialogState.value = _rootFolderDialogState.value.copy(
+                    isVisible = true,
+                    isLoading = true,
+                    currentPath = prevPath
+                )
                 android.util.Log.d("LibraryViewModel", "dialogNavigateBack navigating to previous path: '$prevPath'")
                 viewModelScope.launch {
                     try {
@@ -159,6 +250,7 @@ class LibraryViewModel @Inject constructor(
                                 val folders = items.filterIsInstance<MediaItem.Folder>()
                                 _rootFolderDialogState.value = RootFolderDialogState(
                                     isVisible = true,
+                                    isLoading = false,
                                     currentPath = prevPath,
                                     folders = folders,
                                     pathStack = stack
@@ -166,10 +258,16 @@ class LibraryViewModel @Inject constructor(
                             },
                             onFailure = { error ->
                                 android.util.Log.e("LibraryViewModel", "dialogNavigateBack failed for path '$prevPath'", error)
+                                _rootFolderDialogState.value = _rootFolderDialogState.value.copy(
+                                    isLoading = false
+                                )
                             }
                         )
                     } catch (e: Exception) {
                         android.util.Log.e("LibraryViewModel", "Exception inside dialogNavigateBack coroutine", e)
+                        _rootFolderDialogState.value = _rootFolderDialogState.value.copy(
+                            isLoading = false
+                        )
                     }
                 }
             }

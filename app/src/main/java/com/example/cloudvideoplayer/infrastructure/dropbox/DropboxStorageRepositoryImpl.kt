@@ -18,7 +18,8 @@ class DropboxClientProvider @Inject constructor(
     private val requestConfig: com.dropbox.core.DbxRequestConfig
 ) {
     operator fun invoke(): DbxClientV2? {
-        val token = prefs.getString("dropbox_access_token", null)
+        val configToken = com.example.cloudvideoplayer.BuildConfig.DROPBOX_ACCESS_TOKEN
+        val token = if (configToken.isNotBlank()) configToken else prefs.getString("dropbox_access_token", null)
         return if (!token.isNullOrBlank()) {
             DbxClientV2(requestConfig, token)
         } else {

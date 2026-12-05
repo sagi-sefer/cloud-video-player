@@ -34,4 +34,4 @@ com.example.cloudvideoplayer/
 
 #### D. `presentation` (UI & Jetpack Compose Layer)
 * **Mobile & TV Themes**: Material 3 dark theme and Jetpack Compose for TV (`androidx.tv`).
-* **Views**: Library browser (`LibraryScreen`), vertical detail view with rotation toggle (`VideoDetailScreen`), horizontal full-screen video player with 5-second auto-hide controls (`PlayerScreen`), resume prompt dialog, and Android TV 10-foot UI (`TvLibraryScreen`).
+* **Views**: Library browser (`LibraryScreen`), vertical detail view with rotation toggle (`VideoDetailScreen`), horizontal full-screen video player with 5-second auto-hide controls (`PlayerScreen`), resume prompt dialog, and Android TV 2-level categorized navigation grid (`TvLibraryScreen` with `TvSection` & `TvItem` data models grouping Level 1 category rows and Level 2 movie cards, 3-option Settings dialog, default card selection focus, and playback return position preservation).

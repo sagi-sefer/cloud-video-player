@@ -36,12 +36,15 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,18 +122,38 @@ fun LibraryScreen(
                 actions = {
                     if (!isSearching) {
                         val hasRootFolder = viewModel.getHomeFolder().isNotEmpty()
-                        IconButton(
-                            onClick = {
-                                android.util.Log.d("LibraryScreen", "Select Root Folder button clicked")
-                                viewModel.openRootFolderDialog()
+                        var showSettingsMenu by remember { mutableStateOf(false) }
+
+                        Box {
+                            IconButton(onClick = { showSettingsMenu = true }) {
+                                Icon(
+                                    Icons.Default.Settings,
+                                    contentDescription = "Settings",
+                                    tint = if (hasRootFolder) Color(0xFF4CAF50) else MaterialTheme.colorScheme.onSurface
+                                )
                             }
-                        ) {
-                            Icon(
-                                Icons.Default.Folder,
-                                contentDescription = "Select Root Folder",
-                                tint = if (hasRootFolder) Color(0xFF4CAF50) else MaterialTheme.colorScheme.onSurface
-                            )
+                            DropdownMenu(
+                                expanded = showSettingsMenu,
+                                onDismissRequest = { showSettingsMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("📁 Set Root Video Folder") },
+                                    onClick = {
+                                        showSettingsMenu = false
+                                        viewModel.openRootFolderDialog()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("🔄 Re-active Folder Scan Process") },
+                                    onClick = {
+                                        showSettingsMenu = false
+                                        viewModel.triggerFolderScan()
+                                        Toast.makeText(context, "Folder scan process started...", Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
                         }
+
                         IconButton(onClick = { viewModel.toggleViewMode() }) {
                             val state = uiState
                             val isGrid = (state is LibraryUiState.Success && state.viewMode == LibraryViewMode.GRID)
@@ -139,7 +162,7 @@ fun LibraryScreen(
                                 contentDescription = "Toggle View Mode"
                             )
                         }
-                        IconButton(onClick = { viewModel.catalogRootFolder(currentPath) }) {
+                        IconButton(onClick = { viewModel.triggerFolderScan() }) {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh Catalog")
                         }
                         IconButton(onClick = { viewModel.goToHomeFolder() }) {
@@ -197,7 +220,7 @@ fun LibraryScreen(
                     if (state.currentPath.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
-                                text = "Please click the Select Root Folder button (📁) above to choose your root folder.",
+                                text = "Please click the Settings gear icon (⚙️) above to set your root folder.",
                                 modifier = Modifier.padding(24.dp),
                                 style = MaterialTheme.typography.bodyLarge,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -215,7 +238,7 @@ fun LibraryScreen(
                     } else if (state.viewMode == LibraryViewMode.GRID) {
                         if (state.catalogedVideos.isEmpty()) {
                             Text(
-                                text = "No videos found in catalog.\nNavigate to a video folder and tap ⭐ to set root & catalog.",
+                                text = "No videos found in catalog.\nNavigate to a video folder or use Settings (⚙️) to sync.",
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(24.dp),
@@ -224,23 +247,29 @@ fun LibraryScreen(
                         } else {
                             LazyVerticalGrid(
                                 state = gridState,
-                                columns = GridCells.Adaptive(minSize = 150.dp),
+                                columns = GridCells.Adaptive(minSize = 160.dp),
                                 contentPadding = PaddingValues(16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 itemsIndexed(state.catalogedVideos) { index, video ->
                                     Card(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .border(
+                                                width = 1.dp,
+                                                color = Color.White.copy(alpha = 0.15f),
+                                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+                                            )
                                             .clickable { onVideoClick(video) },
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                                         colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                            containerColor = Color(0xFF1C1F2B)
                                         )
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(12.dp),
+                                            modifier = Modifier.padding(10.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
                                             if (video.thumbnailUrl != null) {
@@ -249,21 +278,30 @@ fun LibraryScreen(
                                                     contentDescription = video.name,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .height(110.dp),
+                                                        .height(120.dp),
                                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                                 )
                                             } else {
-                                                Icon(
-                                                    Icons.Default.Movie,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.height(48.dp)
-                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(120.dp)
+                                                        .background(Color(0xFF262B3D)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Movie,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF00B0FF),
+                                                        modifier = Modifier.size(48.dp)
+                                                    )
+                                                }
                                             }
                                             Spacer(modifier = Modifier.height(8.dp))
                                             Text(
                                                 text = video.name,
                                                 style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -271,7 +309,7 @@ fun LibraryScreen(
                                             Text(
                                                 text = "${video.format} • ${video.size / (1024 * 1024)} MB",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = Color.LightGray
                                             )
                                         }
                                     }
@@ -363,7 +401,17 @@ fun LibraryScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
-                    if (dialogState.folders.isEmpty()) {
+                    if (dialogState.isLoading) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                                Text("Fetching folder list...", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    } else if (dialogState.folders.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("No folders found.", color = MaterialTheme.colorScheme.onSurface)
                         }

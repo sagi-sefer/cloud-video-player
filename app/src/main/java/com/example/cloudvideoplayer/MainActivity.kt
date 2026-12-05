@@ -59,12 +59,10 @@ class MainActivity : ComponentActivity() {
                     var currentScreen by remember {
                         val token = sharedPreferences.getString("dropbox_access_token", null)
                         val configToken = BuildConfig.DROPBOX_ACCESS_TOKEN
-                        val effectiveToken = if (token.isNullOrBlank() && configToken.isNotBlank()) {
+                        if (configToken.isNotBlank() && configToken != token) {
                             sharedPreferences.edit().putString("dropbox_access_token", configToken).apply()
-                            configToken
-                        } else {
-                            token
                         }
+                        val effectiveToken = if (configToken.isNotBlank()) configToken else token
                         mutableStateOf<Screen>(if (!effectiveToken.isNullOrBlank()) Screen.Library else Screen.Login)
                     }
 
