@@ -10,7 +10,7 @@
   - [x] Implement Room entities, DAOs (`PlaybackProgressDao`, `MetadataDao`), and `CloudVideoDatabase`
   - [x] Implement Use Cases (FetchFolderContentUseCase, GetStreamUrlUseCase, GetPlaybackProgressUseCase, SavePlaybackProgressUseCase)
 - [x] **Task 3: Infrastructure Video Player & Subtitle Parser**
-  - [x] Implement Media3 ExoPlayer wrapper (`ExoPlayerManager`) with audio and subtitle track selection
+  - [x] Implement LibVLC player manager (`VlcPlayerManager`) with audio and subtitle track selection
   - [x] Implement `.srt` and `.vtt` external subtitle parser / configuration
 - [x] **Task 4: Presentation Layer (Jetpack Compose Mobile)**
   - [x] Implement App Navigation & Theme

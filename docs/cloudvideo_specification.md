@@ -11,7 +11,7 @@ CloudVideo is designed for both mobile devices (phones/tablets) and the living r
 CloudVideo strictly adheres to **Clean Architecture (Onion Architecture)** and **Separation of Concerns (SoC)**:
 * **`domain`**: Pure Kotlin business models (`MediaItem.Folder`, `VideoItem`, `VideoFormat`, `PlaybackState`) with zero Android dependencies.
 * **`application`**: Use Cases orchestrating cloud querying, local Room metadata caching, and playback state management.
-* **`infrastructure`**: Adapters for Dropbox REST/SDK API, Media3 ExoPlayer with video rendering & track selection, Room DB local caching, and Hilt DI.
+* **`infrastructure`**: Adapters for Dropbox REST/SDK API, LibVLC Android Player (`VlcPlayerManager`) with video rendering & track selection, Room DB local caching, and Hilt DI.
 * **`presentation`**: Jetpack Compose (Material 3 for mobile, Jetpack Compose for TV `androidx.tv` for Android TV), ViewModels, and responsive UI layouts.
 
 ---
@@ -27,9 +27,9 @@ CloudVideo strictly adheres to **Clean Architecture (Onion Architecture)** and *
 * **Hierarchy**: Hierarchical folder navigation (`Director / Movie` or `Series / Season / Episode`), parsing folder trees and sorting items alphabetically.
 
 ### C. Advanced MKV & External Subtitle Support
-* **Audio Track Switching**: Leverages Media3 `Tracks` and `TrackSelectionParameters` to allow users to switch between available audio languages (e.g., English, Hebrew, Commentary) on the fly.
-* **Subtitle Selection**: Supports both embedded MKV/MP4 subtitle streams and **external subtitle files** (`.srt`, `.vtt`) discovered dynamically in the same cloud folder.
-* **Subtitle Font Size Settings**: User preference setting (Small, Medium, Large, Extra Large) scaling the ExoPlayer subtitle view rendering.
+* **Audio Track Switching**: Leverages LibVLC track selection (`VlcPlayerManager.selectAudioTrack`) to allow users to switch between available audio languages (e.g., English, Hebrew, Commentary) on the fly.
+* **Subtitle Selection**: Supports both embedded MKV/MP4 subtitle streams (VOBSUB, PGS, ASS, SRT) and **external subtitle files** (`.srt`, `.vtt`) discovered dynamically in the same cloud folder.
+* **Subtitle Font Size Settings**: User preference setting (Small, Medium, Large, Extra Large) scaling subtitle view rendering.
 
 ### D. Player View Modes & Full-Screen Behavior
 * **Default Vertical Mode**: Opens in vertical (portrait) view displaying video poster, metadata, description, and chapter/episode list. Includes a YouTube-style rotation/fullscreen button to instantly switch to horizontal (landscape) view.

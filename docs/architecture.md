@@ -7,7 +7,7 @@
 com.example.cloudvideoplayer/
 ├── domain/            # Pure Kotlin business models & repository interfaces
 ├── application/       # Use Cases orchestrating business logic
-├── infrastructure/    # Adapters (Dropbox SDK, Media3 ExoPlayer, Room DB, Hilt DI)
+├── infrastructure/    # Adapters (Dropbox SDK, LibVLC Android Player, Room DB, Hilt DI)
 └── presentation/      # Jetpack Compose UI (Mobile & TV), ViewModels, Themes
 ```
 

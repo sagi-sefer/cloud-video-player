@@ -19,7 +19,7 @@
 * **Embedded Subtitles in MKV/MP4 (VOBSUB, PGS, ASS, SRT)**:
   * Handled natively by LibVLC (`libvlc-all`), which supports all embedded subtitle formats including bitmap/image subtitles (`VOBSUB` / `PGS`) and text subtitles (`ASS`, `SRT`, `VTT`).
 * **Track Detection Timing**:
-  * Subtitle tracks appear in the Settings dialog once ExoPlayer finishes preparing the media source and firing `onTracksChanged`. If opened immediately upon playback start, allow 1–2 seconds for track discovery.
+  * Subtitle tracks appear in the Settings dialog once LibVLC finishes preparing the media source and parsing media tracks. If opened immediately upon playback start, allow 1–2 seconds for track discovery.
 
 ## 3. Technical Implementation Highlights
 * **Domain & Clean Architecture**: Fully structured into `domain`, `application`, `infrastructure`, and `presentation` packages with Hilt dependency injection.
